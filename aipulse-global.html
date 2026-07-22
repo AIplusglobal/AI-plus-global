@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIPulse Global — AI News, Tools & Insights</title>
+  <script>
+    // Universal dependency loader that falls back to CDN if local files are missing
+    (function() {
+      var libs = [
+        { local: "libs/tailwind.min.js", cdn: "https://cdn.tailwindcss.com" },
+        { local: "libs/react.production.min.js", cdn: "https://unpkg.com/react@18/umd/react.production.min.js" },
+        { local: "libs/react-dom.production.min.js", cdn: "https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" },
+        { local: "libs/babel.min.js", cdn: "https://unpkg.com/@babel/standalone@7.23.5/babel.min.js" }
+      ];
+      
+      var index = 0;
+      function loadNext() {
+        if (index >= libs.length) {
+          // Trigger compilation once Babel is ready
+          if (window.Babel) {
+            Babel.transformScriptTags();
+          }
+          return;
+        }
+        var current = libs[index];
+        var script = document.createElement('script');
+        script.src = current.local;
+        script.onload = function() {
+          index++;
+          loadNext();
+        };
+        script.onerror = function() {
+          // If local fails, load from the CDN
+          var cdnScript = document.createElement('script');
+          cdnScript.src = current.cdn;
+          cdnScript.onload = function() {
+            index++;
+            loadNext();
+          };
+          cdnScript.onerror = function() {
+            console.error("Failed to load dependency: " + current.cdn);
+          };
+          document.head.appendChild(cdnScript);
+        };
+        document.head.appendChild(script);
+      }
+      
+      loadNext();
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+          },
+          colors: {
+            brand: {
+              50:'#eff6ff',100:'#dbeafe',200:'#bfdbfe',300:'#93c5fd',400:'#60a5fa',
+              500:'#3b82f6',600:'#2563eb',700:'#1d4ed8',800:'#1e40af',900:'#1e3a8a',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    h1, h2 { font-family: '"Playfair Display"', Georgia, serif; }
+    .line-clamp-2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    [dir="rtl"] .rtl-flip { flex-direction: row-reverse; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" data-presets="react">
+const { useState, useEffect, createContext, useContext, useCallback } = React;
+
+/* ── Theme Context ── */
+const ThemeContext = createContext({ theme:'light', toggleTheme:()=>{} });
+function ThemeProvider({ children }) {
+  const [theme, setTheme] = useState(() => localStorage.getItem('aipulse-theme') || 'light');
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    localStorage.setItem('aipulse-theme', theme);
+  }, [theme]);
+  const toggleTheme = () => setTheme(t => t === 'light' ? 'dark' : 'light');
+  return React.createElement(ThemeContext.Provider, { value:{ theme, toggleTheme } }, children);
+}
+const useTheme = () => useContext(ThemeContext);
+
+/* ── Language Context ── */
+const LanguageContext = createContext({ language:'en', setLanguage:()=>{}, isRTL:false });
+const rtlLangs = ['ar','ur','fa'];
+function LanguageProvider({ children }) {
+  const [language, setLang] = useState(() => localStorage.getItem('aipulse-language') || 'en');
+  useEffect(() => {
+    document.documentElement.dir = rtlLangs.includes(language) ? 'rtl' : 'ltr';
+    document.documentElement.lang = language;
+    localStorage.setItem('aipulse-language', language);
+  }, [language]);
+  return React.createElement(LanguageContext.Provider,
+    { value:{ language, setLanguage:setLang, isRTL: rtlLangs.includes(language) } }, children);
+}
+const useLanguage = () => useContext(LanguageContext);
+
+/* ── Translations ── */
+const translations = {
+  en: {
+    'nav.home':'Home','nav.news':'AI News','nav.tools':'AI Tools','nav.reviews':'Reviews',
+    'nav.tutorials':'Tutorials','nav.comparisons':'Comparisons','nav.about':'About','nav.contact':'Contact',
+    'nav.subscribe':'Subscribe','breaking.news':'BREAKING: GPT-5 officially launched by OpenAI — read the full story',
+    'search.placeholder':'Search articles...','home.trendingTools':'Trending AI Tools',
+    'home.trendingTools.subtitle':'The latest tools reshaping artificial intelligence',
+    'home.latestArticles':'Latest Articles','home.latestArticles.subtitle':'Stay updated with the most recent AI developments and insights',
+    'home.cta.title':'Want to contribute?','home.cta.subtitle':'Share your AI insights, tools, and tutorials with our community. Get featured on AIPulse Global.',
+    'home.cta.button':'Submit Your Content','newsletter.label':'Newsletter','newsletter.title':'Stay Ahead in AI',
+    'newsletter.subtitle':'Get the latest AI news, tools, and tutorials delivered to your inbox weekly. No spam, just cutting-edge insights.',
+    'newsletter.placeholder':'Enter your email','newsletter.button':'Subscribe','newsletter.success':'Subscribed!',
+    'newsletter.privacy':'We respect your privacy. Unsubscribe at any time.','common.noResults':'No results found',
+    'common.viewAll':'View all','footer.tagline':'The premier source for AI news, tools, and insights. Stay informed about the future of artificial intelligence.',
+    'footer.product':'Product','footer.company':'Company','footer.legal':'Legal','footer.privacy':'Privacy Policy',
+    'footer.terms':'Terms of Service','footer.cookies':'Cookie Policy','footer.curious':'Stay curious.',
+  },
+  ur: {
+    'nav.home':'ہوم','nav.news':'AI نیوز','nav.tools':'AI ٹولز','nav.reviews':'جائزے','nav.tutorials':'سبق',
+    'nav.comparisons':'موازنے','nav.about':'تعارف','nav.contact':'رابطہ','nav.subscribe':'رکنیت',
+    'breaking.news':'اہم خبر: OpenAI نے رسمی طور پر GPT-5 شروع کیا — مکمل کہانی پڑھیں',
+    'search.placeholder':'مضامین تلاش کریں...','home.trendingTools':'Trending AI ٹولز',
+    'home.trendingTools.subtitle':'مصنوعی ذہانت کو دوبارہ تشکیل دینے والے تازہ ترین ٹولز',
+    'home.latestArticles':'تازہ ترین مضامین','home.latestArticles.subtitle':'AI کی سب سے حالیہ ترقیوں اور بصیرتوں کے ساتھ اپڈیٹ رہیں',
+    'home.cta.title':'کیا آپ حصہ لینا چاہتے ہیں؟','home.cta.subtitle':'اپنی AI بصیرتیں، ٹولز اور سبق ہماری کمیونٹی کے ساتھ شیئر کریں۔',
+    'home.cta.button':'اپنا مواد جمع کریں','newsletter.label':'نیوز لیٹر','newsletter.title':'AI میں آگے رہیں',
+    'newsletter.subtitle':'تازہ ترین AI خبریں، ٹولز اور سبق ہفتہ وار اپنے انباکس میں حاصل کریں۔',
+    'newsletter.placeholder':'اپنی ای میل درج کریں','newsletter.button':'رکنیت','newsletter.success':'رکنیت مکمل!',
+    'newsletter.privacy':'ہم آپ کی رازداری کو سمجھتے ہیں۔','common.noResults':'کوئی نتائج نہیں ملے',
+    'common.viewAll':'سب دیکھیں','footer.tagline':'AI خبریں، ٹولز اور بصیرتوں کا بہترین ذریعہ۔',
+    'footer.product':'مصنوعات','footer.company':'کمپنی','footer.legal':'قانونی','footer.privacy':'رازداری کی پالیسی',
+    'footer.terms':'خدمات کی شرائط','footer.cookies':'کوکی پالیسی','footer.curious':'متجسس رہیں۔',
+  },
+  ar: {
+    'nav.home':'الرئيسية','nav.news':'أخبار الذكاء الاصطناعي','nav.tools':'أدوات الذكاء الاصطناعي','nav.reviews':'المراجعات',
+    'nav.tutorials':'الدروس','nav.comparisons':'المقارنات','nav.about':'حول','nav.contact':'اتصل','nav.subscribe':'اشترك',
+    'breaking.news':'عاجل: أطلقت OpenAI رسميًا GPT-5 — اقرأ القصة الكاملة',
+    'search.placeholder':'ابحث عن المقالات...','home.trendingTools':'أدوات الذكاء الاصطناعي الرائجة',
+    'home.trendingTools.subtitle':'أحدث الأدوات التي تعيد تشكيل الذكاء الاصطناعي',
+    'home.latestArticles':'أحدث المقالات','home.latestArticles.subtitle':'ابقَ محدثًا مع أحدث التطورات والرؤى في الذكاء الاصطناعي',
+    'home.cta.title':'هل تريد المساهمة؟','home.cta.subtitle':'شارك رؤاك ومقالاتك وأدواتك في مجتمعنا.',
+    'home.cta.button':'قدم محتواك','newsletter.label':'النشرة الإخبارية','newsletter.title':'ابقَ متقدمًا في الذكاء الاصطناعي',
+    'newsletter.subtitle':'احصل على أحدث أخبار الذكاء الاصطناعي والأدوات والدروس في صندوق الوارد الخاص بك كل أسبوع.',
+    'newsletter.placeholder':'أدخل بريدك الإلكتروني','newsletter.button':'اشترك','newsletter.success':'تم الاشتراك!',
+    'newsletter.privacy':'نحن نحترم خصوصيتك.','common.noResults':'لم يتم العثور على نتائج',
+    'common.viewAll':'عرض الكل','footer.tagline':'المصدر الأول لأخبار الذكاء الاصطناعي والأدوات والرؤى.',
+    'footer.product':'المنتج','footer.company':'الشركة','footer.legal':'القانونية','footer.privacy':'سياسة الخصوصية',
+    'footer.terms':'شروط الخدمة','footer.cookies':'سياسة ملفات تعريف الارتباط','footer.curious':'ابقَ فضوليًا.',
+  },
+  fa: {
+    'nav.home':'خانه','nav.news':'اخبار هوش مصنوعی','nav.tools':'ابزارهای هوش مصنوعی','nav.reviews':'بررسی‌ها',
+    'nav.tutorials':'آموزش‌ها','nav.comparisons':'مقایسه‌ها','nav.about':'درباره ما','nav.contact':'تماس','nav.subscribe':'اشتراک',
+    'breaking.news':'اخبار فوری: OpenAI به طور رسمی GPT-5 را راه‌اندازی کرد — داستان کامل را بخوانید',
+    'search.placeholder':'جستجو در مقالات...','home.trendingTools':'ابزارهای محبوب هوش مصنوعی',
+    'home.trendingTools.subtitle':'آخرین ابزارهایی که هوش مصنوعی را دوباره تعریف می‌کنند',
+    'home.latestArticles':'آخرین مقالات','home.latestArticles.subtitle':'با آخرین توسعه‌های هوش مصنوعی به روز بمانید',
+    'home.cta.title':'می‌خواهید مشارکت کنید؟','home.cta.subtitle':'بینش‌ها و ابزارهای خود را با جامعه ما به اشتراک بگذارید.',
+    'home.cta.button':'محتوای خود را ارسال کنید','newsletter.label':'خبرنامه','newsletter.title':'در هوش مصنوعی پیشرو باشید',
+    'newsletter.subtitle':'آخرین اخبار، ابزارها و آموزش‌های هوش مصنوعی را هفته‌ای یک بار دریافت کنید.',
+    'newsletter.placeholder':'ایمیل خود را وارد کنید','newsletter.button':'اشتراک','newsletter.success':'اشتراک شما تایید شد!',
+    'newsletter.privacy':'ما از حریم خصوصی شما محترم هستیم.','common.noResults':'نتایجی یافت نشد',
+    'common.viewAll':'مشاهده همه','footer.tagline':'منبع اول برای اخبار، ابزارها و بینش‌های هوش مصنوعی.',
+    'footer.product':'محصول','footer.company':'شرکت','footer.legal':'قانونی','footer.privacy':'سیاست حریم خصوصی',
+    'footer.terms':'شرایط خدمات','footer.cookies':'سیاست کوکی‌ها','footer.curious':'کنجکاو باقی بمانید.',
+  },
+  fr: {
+    'nav.home':'Accueil','nav.news':'Actualités IA','nav.tools':'Outils IA','nav.reviews':'Avis',
+    'nav.tutorials':'Tutoriels','nav.comparisons':'Comparaisons','nav.about':'À propos','nav.contact':'Contact','nav.subscribe':"S'abonner",
+    'breaking.news':"DERNIER: OpenAI lance officiellement GPT-5 — lire l'histoire complète",
+    'search.placeholder':'Rechercher des articles...','home.trendingTools':'Outils IA Tendance',
+    'home.trendingTools.subtitle':"Les derniers outils qui façonnent l'intelligence artificielle",
+    'home.latestArticles':'Derniers Articles','home.latestArticles.subtitle':"Restez informé des derniers développements et perspectives de l'IA",
+    'home.cta.title':'Vous voulez contribuer ?','home.cta.subtitle':"Partagez vos informations sur l'IA avec notre communauté.",
+    'home.cta.button':'Soumettre Votre Contenu','newsletter.label':'Infolettre','newsletter.title':'Restez Avancé en IA',
+    'newsletter.subtitle':"Recevez les dernières actualités, outils et tutoriels d'IA dans votre boîte de réception chaque semaine.",
+    'newsletter.placeholder':'Entrez votre adresse email','newsletter.button':"S'abonner",'newsletter.success':'Abonné !',
+    'newsletter.privacy':'Nous respectons votre vie privée.','common.noResults':'Aucun résultat trouvé',
+    'common.viewAll':'Voir tout','footer.tagline':"La source première pour les actualités, les outils et les perspectives de l'IA.",
+    'footer.product':'Produit','footer.company':'Entreprise','footer.legal':'Juridique','footer.privacy':'Politique de Confidentialité',
+    'footer.terms':'Conditions de Service','footer.cookies':'Politique sur les Cookies','footer.curious':'Restez curieux.',
+  },
+};
+function t(key, lang) { return translations[lang]?.[key] || translations.en[key] || key; }
+
+const languages = [
+  { code:'en', name:'English' }, { code:'ur', name:'اردو' },
+  { code:'ar', name:'العربية' }, { code:'fa', name:'فارسی' }, { code:'fr', name:'Français' },
+];
+
+/* ── Data ── */
+const articles = [
+  { id:'1', title:'GPT-5 Unveiled: OpenAI Releases Most Capable Model Yet With Multimodal Reasoning', summary:'OpenAI officially launches GPT-5, demonstrating unprecedented reasoning capabilities across text, images, audio, and video — marking a new era for frontier AI systems.', category:'AI News', author:'Sarah Chen', date:'May 6, 2026', readTime:'6 min read', image:'https://images.pexels.com/photos/8386440/pexels-photo-8386440.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2', tags:['Breaking','OpenAI','GPT-5'], featured:true, slug:'gpt-5-unveiled' },
+  { id:'2', title:'Google DeepMind AlphaFold 3 Solves Protein Interaction Across All Molecule Types', summary:'The latest iteration of AlphaFold can now predict how proteins interact with DNA, RNA, and small molecules, accelerating drug discovery at an unprecedented scale.', category:'AI News', author:'James Wu', date:'May 5, 2026', readTime:'5 min read', image:'https://images.pexels.com/photos/3825586/pexels-photo-3825586.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2', tags:['Trending','DeepMind','Science'], featured:true, slug:'deepmind-alphafold-3' },
+  { id:'3', title:'Anthropic Claude 4 Achieves Record Benchmark Scores in Legal and Medical Reasoning', summary:'Claude 4 sets new standards for professional AI assistants, outperforming human specialists in bar exam simulations and clinical diagnostic accuracy tests.', category:'Reviews', author:'Priya Nair', date:'May 4, 2026', readTime:'8 min read', image:'https://images.pexels.com/photos/7092613/pexels-photo-7092613.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2', tags:['New','Anthropic','Benchmarks'], featured:true, slug:'anthropic-claude-4' },
+  { id:'4', title:'Meta Releases Open-Source Llama 4 Turbo With 200K Context Window', summary:'Meta AI pushes the open-source frontier with Llama 4 Turbo, a model that rivals closed-source competitors while being freely available for commercial use.', category:'AI News', author:'Daniel Park', date:'May 3, 2026', readTime:'4 min read', image:'https://images.pexels.com/photos/2599244/pexels-photo-2599244.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2', tags:['Popular','Meta','Open Source'], slug:'meta-llama-4-turbo' },
+  { id:'5', title:'How to Build a Production RAG Pipeline With LangChain and Pinecone in 2026', summary:'A complete step-by-step tutorial for building a robust Retrieval-Augmented Generation system with modern tooling, covering chunking strategies, embedding models, and deployment.', category:'Tutorials', author:'Alex Rivera', date:'May 2, 2026', readTime:'12 min read', image:'https://images.pexels.com/photos/546819/pexels-photo-546819.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2', tags:['Tutorial','LangChain','RAG'], slug:'build-rag-pipeline' },
+  { id:'6', title:'Mistral AI Raises $600M, Announces European Sovereign AI Initiative', summary:'The French AI startup secures major funding to develop AI infrastructure independent of US and Chinese dominance, with backing from European governments.', category:'AI News', author:'Elena Dubois', date:'May 1, 2026', readTime:'5 min read', image:'https://images.pexels.com/photos/3861969/pexels-photo-3861969.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2', tags:['Funding','Mistral','Europe'], slug:'mistral-ai-raises-600m' },
+  { id:'7', title:'GPT-4o vs Claude 3.5 vs Gemini 1.5 Pro: The Ultimate 2026 Comparison', summary:'We tested the three leading AI models across 40+ categories including coding, reasoning, creativity, and factual accuracy. Here are the definitive results.', category:'Comparisons', author:'Marcus Lee', date:'April 30, 2026', readTime:'15 min read', image:'https://images.pexels.com/photos/8438918/pexels-photo-8438918.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2', tags:['Popular','Comparison','GPT-4o'], slug:'gpt-4o-vs-claude-vs-gemini' },
+  { id:'8', title:'AI Agents Are Now Writing and Deploying Their Own Code in Production', summary:'A new wave of autonomous coding agents is managing entire software development cycles — from ticket to deployment — with minimal human oversight.', category:'AI News', author:'Sarah Chen', date:'April 29, 2026', readTime:'7 min read', image:'https://images.pexels.com/photos/1181671/pexels-photo-1181671.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2', tags:['Trending','Agents','Automation'], slug:'ai-agents-writing-deploying-code' },
+  { id:'9', title:'Fine-Tuning LLMs on Custom Data: A Practical Guide for Developers', summary:'Learn how to fine-tune open-source language models on your own datasets using LoRA and QLoRA techniques, without needing a GPU cluster.', category:'Tutorials', author:'James Wu', date:'April 28, 2026', readTime:'10 min read', image:'https://images.pexels.com/photos/577585/pexels-photo-577585.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2', tags:['Tutorial','Fine-Tuning','LoRA'], slug:'fine-tuning-llms-custom-data' },
+  { id:'10', title:'The EU AI Act Full Implementation Guide: What Every Tech Company Must Know', summary:'As the EU AI Act enters full enforcement, we break down every requirement, exemption, and deadline that AI product teams need to track.', category:'AI News', author:'Elena Dubois', date:'April 27, 2026', readTime:'9 min read', image:'https://images.pexels.com/photos/5716007/pexels-photo-5716007.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2', tags:['Policy','EU AI Act','Regulation'], slug:'eu-ai-act-implementation-guide' },
+  { id:'11', title:'Runway Gen-3 Review: The Best AI Video Generator for Professionals?', summary:'We spent two weeks pushing Runway Gen-3 to its limits with complex cinematic prompts. Here is our comprehensive review of its capabilities and limitations.', category:'Reviews', author:'Priya Nair', date:'April 26, 2026', readTime:'11 min read', image:'https://images.pexels.com/photos/3945313/pexels-photo-3945313.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2', tags:['Review','Runway','Video AI'], slug:'runway-gen-3-review' },
+  { id:'12', title:'Nvidia Project GR00T: Humanoid Robots Powered by Foundation Models', summary:'Nvidia reveals its ambitious robotics platform that lets humanoid robots learn complex tasks from a handful of video demonstrations using large-scale AI.', category:'AI News', author:'Marcus Lee', date:'April 25, 2026', readTime:'6 min read', image:'https://images.pexels.com/photos/8566473/pexels-photo-8566473.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2', tags:['Trending','Nvidia','Robotics'], slug:'nvidia-project-gr00t' },
+];
+
+const categories = ['All','AI News','AI Tools','Reviews','Tutorials','Comparisons'];
+
+const tools = [
+  { id:'1', name:'ChatGPT', description:"OpenAI's flagship conversational AI — capable of writing, analysis, coding, and complex reasoning with GPT-4o.", category:'Assistants', tags:['Free','API'], rating:4.8, logo:'https://images.pexels.com/photos/8386422/pexels-photo-8386422.jpeg?auto=compress&cs=tinysrgb&w=200&h=200&dpr=1', badge:'Popular' },
+  { id:'2', name:'Midjourney', description:'The gold standard for AI image generation — known for its stunning artistic quality and photorealistic renders.', category:'Image Generation', tags:['Paid','Discord'], rating:4.7, logo:'https://images.pexels.com/photos/3861969/pexels-photo-3861969.jpeg?auto=compress&cs=tinysrgb&w=200&h=200&dpr=1', badge:'Trending' },
+  { id:'3', name:'Cursor', description:'AI-first code editor built on VSCode that understands your entire codebase and writes, edits, and debugs with you.', category:'Coding', tags:['Free Tier','Desktop'], rating:4.9, logo:'https://images.pexels.com/photos/546819/pexels-photo-546819.jpeg?auto=compress&cs=tinysrgb&w=200&h=200&dpr=1', badge:'New' },
+  { id:'4', name:'ElevenLabs', description:'Industry-leading AI voice synthesis — create ultra-realistic speech and clone voices in 29+ languages.', category:'Audio', tags:['Free Tier','API'], rating:4.6, logo:'https://images.pexels.com/photos/1037999/pexels-photo-1037999.jpeg?auto=compress&cs=tinysrgb&w=200&h=200&dpr=1', badge:'Popular' },
+  { id:'5', name:'Perplexity AI', description:'AI-powered search engine that delivers cited, real-time answers — a research assistant for the information age.', category:'Search', tags:['Free','API'], rating:4.5, logo:'https://images.pexels.com/photos/5716007/pexels-photo-5716007.jpeg?auto=compress&cs=tinysrgb&w=200&h=200&dpr=1', badge:'Trending' },
+  { id:'6', name:'Runway Gen-3', description:'Professional AI video generation and editing platform used by top studios for production-quality content.', category:'Video', tags:['Paid','Web'], rating:4.4, logo:'https://images.pexels.com/photos/3945313/pexels-photo-3945313.jpeg?auto=compress&cs=tinysrgb&w=200&h=200&dpr=1', badge:'New' },
+  { id:'7', name:'Notion AI', description:'AI writing and productivity features built directly into Notion — summarize, draft, translate, and brainstorm.', category:'Productivity', tags:['Paid','Web'], rating:4.3, logo:'https://images.pexels.com/photos/3183150/pexels-photo-3183150.jpeg?auto=compress&cs=tinysrgb&w=200&h=200&dpr=1' },
+  { id:'8', name:'LangChain', description:'The leading framework for building LLM-powered applications, RAG pipelines, and autonomous AI agents.', category:'Developer', tags:['Open Source','Python'], rating:4.6, logo:'https://images.pexels.com/photos/577585/pexels-photo-577585.jpeg?auto=compress&cs=tinysrgb&w=200&h=200&dpr=1', badge:'Popular' },
+];
+const toolCategories = ['All','Assistants','Image Generation','Coding','Audio','Video','Search','Productivity','Developer'];
+
+const tagColors = {
+  Breaking:'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400',
+  Trending:'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400',
+  New:'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400',
+  Popular:'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400',
+  Tutorial:'bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-400',
+  Review:'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400',
+  Comparison:'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300',
+};
+
+/* ── Icons (inline SVG) ── */
+const Icon = ({ name, size=18, className='' }) => {
+  const paths = {
+    search: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35',
+    moon: 'M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z',
+    sun: 'M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42M12 7a5 5 0 100 10 5 5 0 000-10z',
+    menu: 'M3 12h18M3 6h18M3 18h18',
+    x: 'M18 6L6 18M6 6l12 12',
+    zap: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
+    globe: 'M12 2a10 10 0 100 20 10 10 0 000-20zM2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20',
+    clock: 'M12 7v5l3 3M12 22a10 10 0 100-20 10 10 0 000 20z',
+    user: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z',
+    chevronRight: 'M9 18l6-6-6-6',
+    star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
+    externalLink: 'M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3',
+    mail: 'M4 4h16v16H4zM4 4l8 8 8-8',
+    arrowRight: 'M5 12h14M12 5l7 7-7 7',
+    linkedin: 'M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2zM4 6a2 2 0 100-4 2 2 0 000 4z',
+    twitter: 'M23 3a10.9 10.9 0 01-3.14 1.53 4.48 4.48 0 00-7.86 3v1A10.66 10.66 0 013 4s-4 9 5 13a11.64 11.64 0 01-7 2c9 5 20 0 20-11.5a4.5 4.5 0 00-.08-.83A7.72 7.72 0 0023 3z',
+    github: 'M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 00-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0020 4.77 5.07 5.07 0 0019.91 1S18.73.65 16 2.48a13.38 13.38 0 00-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 005 4.77a5.44 5.44 0 00-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 009 18.13V22',
+    target: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 18a6 6 0 100-12 6 6 0 000 12zM12 14a2 2 0 100-4 2 2 0 000 4z',
+    lightbulb: 'M9 18h6M10 22h4M12 2a7 7 0 00-4 12.74V17h8v-2.26A7 7 0 0012 2z',
+    users: 'M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75',
+    phone: 'M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.13.96.36 1.9.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0122 16.92z',
+    messageSquare: 'M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z',
+  };
+  return React.createElement('svg', { width:size, height:size, viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', strokeWidth:2, strokeLinecap:'round', strokeLinejoin:'round', className, dangerouslySetInnerHTML:{ __html: paths[name] ? `<path d="${paths[name]}"/>` : '' } });
+};
+
+/* ── Navbar ── */
+function Navbar({ currentPage, onNavigate, searchQuery, onSearchChange }) {
+  const { theme, toggleTheme } = useTheme();
+  const { language, setLanguage } = useLanguage();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+
+  const navLinks = [
+    { label: t('nav.home', language), page:'home' },
+    { label: t('nav.news', language), page:'news' },
+    { label: t('nav.tools', language), page:'tools' },
+    { label: t('nav.reviews', language), page:'reviews' },
+    { label: t('nav.tutorials', language), page:'tutorials' },
+    { label: t('nav.comparisons', language), page:'comparisons' },
+    { label: t('nav.about', language), page:'about' },
+    { label: t('nav.contact', language), page:'contact' },
+  ];
+
+  return (
+    <header className="sticky top-0 z-50 bg-white/95 dark:bg-gray-950/95 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 shadow-sm">
+      <div className="bg-brand-700 text-white text-xs py-1.5 text-center tracking-wide font-medium">
+        {t('breaking.news', language)}
+      </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16 gap-4">
+          <button onClick={() => onNavigate('home')} className="flex items-center gap-2 flex-shrink-0 group">
+            <div className="w-8 h-8 bg-brand-600 rounded-lg flex items-center justify-center group-hover:bg-brand-700 transition-colors">
+              <Icon name="zap" size={16} className="text-white" />
+            </div>
+            <span className="text-xl font-bold text-gray-900 dark:text-white tracking-tight">AIPulse <span className="text-brand-600">Global</span></span>
+          </button>
+
+          <nav className="hidden lg:flex items-center gap-1">
+            {navLinks.map(link => (
+              <button key={link.page} onClick={() => onNavigate(link.page)}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                  currentPage === link.page ? 'text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-900/30'
+                  : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'}`}>
+                {link.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <div className={`hidden md:flex items-center transition-all duration-300 ${searchOpen ? 'w-56' : 'w-auto'}`}>
+              {searchOpen ? (
+                <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 rounded-lg px-3 py-2 w-56">
+                  <Icon name="search" size={14} className="text-gray-400 flex-shrink-0" />
+                  <input autoFocus type="text" placeholder={t('search.placeholder', language)} value={searchQuery}
+                    onChange={e => onSearchChange(e.target.value)}
+                    onBlur={() => { if (!searchQuery) setSearchOpen(false); }}
+                    className="bg-transparent text-sm text-gray-900 dark:text-white placeholder-gray-400 outline-none w-full" />
+                  <button onClick={() => { setSearchOpen(false); onSearchChange(''); }}>
+                    <Icon name="x" size={14} className="text-gray-400 hover:text-gray-600" />
+                  </button>
+                </div>
+              ) : (
+                <button onClick={() => setSearchOpen(true)} className="p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  <Icon name="search" size={18} />
+                </button>
+              )}
+            </div>
+
+            <div className="hidden md:block relative">
+              <button onClick={() => setLangOpen(!langOpen)} className="p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                <Icon name="globe" size={18} />
+              </button>
+              {langOpen && (
+                <div className="absolute right-0 mt-2 w-40 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-lg z-50">
+                  {languages.map(lang => (
+                    <button key={lang.code} onClick={() => { setLanguage(lang.code); setLangOpen(false); }}
+                      className={`w-full text-left px-4 py-2.5 text-sm font-medium transition-colors ${
+                        language === lang.code ? 'bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400'
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}`}>
+                      {lang.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button onClick={toggleTheme} className="p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+              {theme === 'dark' ? <Icon name="sun" size={18} /> : <Icon name="moon" size={18} />}
+            </button>
+
+            <button onClick={() => { onNavigate('home'); setTimeout(() => document.getElementById('newsletter')?.scrollIntoView({ behavior:'smooth' }), 100); }}
+              className="hidden lg:inline-flex items-center px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors">
+              {t('nav.subscribe', language)}
+            </button>
+
+            <button onClick={() => setMobileOpen(!mobileOpen)} className="lg:hidden p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+              {mobileOpen ? <Icon name="x" size={20} /> : <Icon name="menu" size={20} />}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {mobileOpen && (
+        <div className="lg:hidden border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950">
+          <div className="px-4 py-3 space-y-1">
+            <div className="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 rounded-lg px-3 py-2 mb-3">
+              <Icon name="search" size={14} className="text-gray-400" />
+              <input type="text" placeholder={t('search.placeholder', language)} value={searchQuery}
+                onChange={e => onSearchChange(e.target.value)}
+                className="bg-transparent text-sm text-gray-900 dark:text-white placeholder-gray-400 outline-none w-full" />
+            </div>
+            <div className="px-3 py-2 mb-2">
+              <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1">Language</p>
+              <div className="flex flex-wrap gap-1">
+                {languages.map(lang => (
+                  <button key={lang.code} onClick={() => { setLanguage(lang.code); setMobileOpen(false); }}
+                    className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${
+                      language === lang.code ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'}`}>
+                    {lang.code.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {navLinks.map(link => (
+              <button key={link.page} onClick={() => { onNavigate(link.page); setMobileOpen(false); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  currentPage === link.page ? 'text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-900/30'
+                  : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}`}>
+                {link.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
+
+/* ── Article Cards ── */
+function ArticleCard({ article, variant='default' }) {
+  const primaryTag = article.tags[0];
+  const tagClass = tagColors[primaryTag] || 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
+
+  if (variant === 'horizontal') {
+    return (
+      <article className="group flex gap-4 p-4 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer">
+        <img src={article.image} alt={article.title} className="w-24 h-20 object-cover rounded-lg flex-shrink-0 group-hover:opacity-90 transition-opacity" />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${tagClass}`}>{primaryTag}</span>
+            <span className="text-xs text-brand-600 dark:text-brand-400 font-medium">{article.category}</span>
+          </div>
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">{article.title}</h3>
+          <div className="flex items-center gap-3 mt-2 text-xs text-gray-500 dark:text-gray-400">
+            <span className="flex items-center gap-1"><Icon name="clock" size={11} />{article.readTime}</span>
+            <span>{article.date}</span>
+          </div>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article className="group bg-white dark:bg-gray-900 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-800 hover:shadow-lg dark:hover:shadow-gray-900/50 transition-all duration-300 cursor-pointer flex flex-col">
+      <div className="relative overflow-hidden aspect-[16/9]">
+        <img src={article.image} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+        <div className="absolute top-3 left-3 flex gap-2">
+          {article.tags.slice(0,2).map(tag => (
+            <span key={tag} className={`text-xs font-semibold px-2.5 py-1 rounded-full backdrop-blur-sm ${tagColors[tag] || 'bg-gray-100 text-gray-700'}`}>{tag}</span>
+          ))}
+        </div>
+      </div>
+      <div className="p-5 flex flex-col flex-1">
+        <span className="text-xs font-semibold text-brand-600 dark:text-brand-400 uppercase tracking-wider mb-2">{article.category}</span>
+        <h3 className="text-base font-bold text-gray-900 dark:text-white leading-snug line-clamp-2 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors mb-2 flex-1">{article.title}</h3>
+        <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 mb-4 leading-relaxed">{article.summary}</p>
+        <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+            <span className="flex items-center gap-1"><Icon name="user" size={11} />{article.author}</span>
+            <span className="flex items-center gap-1"><Icon name="clock" size={11} />{article.readTime}</span>
+          </div>
+          <span className="text-xs text-gray-400 dark:text-gray-500">{article.date}</span>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function ArticleCardFeatured({ article }) {
+  const primaryTag = article.tags[0];
+  const tagClass = tagColors[primaryTag] || 'bg-gray-100 text-gray-700';
+  return (
+    <article className="group relative rounded-2xl overflow-hidden cursor-pointer h-full">
+      <img src={article.image} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" style={{ minHeight:'480px' }} />
+      <div className="absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-950/60 to-transparent" />
+      <div className="absolute bottom-0 left-0 right-0 p-6 md:p-8">
+        <div className="flex items-center gap-2 mb-3">
+          <span className={`text-xs font-bold px-3 py-1 rounded-full ${tagClass}`}>{primaryTag}</span>
+          <span className="text-xs font-semibold text-brand-400 uppercase tracking-wider">{article.category}</span>
+        </div>
+        <h2 className="text-xl md:text-2xl lg:text-3xl font-bold text-white leading-tight mb-3 group-hover:text-brand-300 transition-colors">{article.title}</h2>
+        <p className="text-sm text-gray-300 line-clamp-2 mb-4 max-w-2xl leading-relaxed">{article.summary}</p>
+        <div className="flex items-center gap-4 text-xs text-gray-400">
+          <span className="flex items-center gap-1.5"><Icon name="user" size={12} />{article.author}</span>
+          <span className="flex items-center gap-1.5"><Icon name="clock" size={12} />{article.readTime}</span>
+          <span>{article.date}</span>
+          <span className="ml-auto flex items-center gap-1 text-brand-400 font-medium group-hover:gap-2 transition-all">Read article <Icon name="chevronRight" size={14} /></span>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/* ── Tool Card ── */
+function ToolCard({ tool }) {
+  return (
+    <div className="group bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 hover:border-brand-300 dark:hover:border-brand-700 p-6 hover:shadow-xl dark:hover:shadow-brand-900/30 transition-all cursor-pointer flex flex-col h-full">
+      <div className="flex items-start justify-between mb-4">
+        <img src={tool.logo} alt={tool.name} className="w-12 h-12 rounded-lg object-cover" />
+        {tool.badge && <span className="text-xs font-bold px-2.5 py-1 bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 rounded-full">{tool.badge}</span>}
+      </div>
+      <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">{tool.name}</h3>
+      <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed mb-4 flex-1">{tool.description}</p>
+      <div className="flex flex-wrap gap-1.5 mb-4">
+        {tool.tags.map(tag => <span key={tag} className="text-xs px-2.5 py-1 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-full font-medium">{tag}</span>)}
+      </div>
+      <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-gray-800">
+        <div className="flex items-center gap-1">
+          <Icon name="star" size={14} className="text-yellow-400" />
+          <span className="text-sm font-bold text-gray-900 dark:text-white">{tool.rating}</span>
+          <span className="text-xs text-gray-500 dark:text-gray-400">({tool.category})</span>
+        </div>
+        <button className="p-1.5 rounded-lg text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+          <Icon name="externalLink" size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ── Newsletter ── */
+function Newsletter() {
+  const { language } = useLanguage();
+  const [email, setEmail] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const handleSubmit = (e) => { e.preventDefault(); if (email) { setSubmitted(true); setTimeout(() => { setEmail(''); setSubmitted(false); }, 3000); } };
+  return (
+    <section id="newsletter" className="py-16 md:py-20">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="bg-gradient-to-br from-brand-600 to-brand-800 rounded-3xl p-8 md:p-12 text-white relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-brand-700/50 rounded-full blur-3xl -mr-32 -mt-32" />
+          <div className="absolute bottom-0 left-0 w-48 h-48 bg-brand-700/30 rounded-full blur-3xl -ml-24 -mb-24" />
+          <div className="relative z-10">
+            <div className="flex items-center gap-2 mb-2">
+              <Icon name="mail" size={20} />
+              <span className="text-sm font-semibold tracking-wide uppercase">{t('newsletter.label', language)}</span>
+            </div>
+            <h2 className="text-3xl md:text-4xl font-bold mb-3">{t('newsletter.title', language)}</h2>
+            <p className="text-lg text-brand-100 mb-8 max-w-xl leading-relaxed">{t('newsletter.subtitle', language)}</p>
+            <form onSubmit={handleSubmit} className="flex gap-3 flex-col sm:flex-row">
+              <input type="email" placeholder={t('newsletter.placeholder', language)} value={email}
+                onChange={e => setEmail(e.target.value)} required
+                className="flex-1 px-4 md:px-5 py-3 md:py-3.5 rounded-xl bg-white/95 text-gray-900 placeholder-gray-400 outline-none focus:ring-2 focus:ring-brand-300 transition-all font-medium" />
+              <button type="submit" disabled={submitted}
+                className="flex items-center justify-center gap-2 px-6 md:px-8 py-3 md:py-3.5 bg-white text-brand-700 font-bold rounded-xl hover:bg-brand-50 disabled:opacity-75 transition-colors whitespace-nowrap">
+                {submitted ? (<><span>✓</span><span>{t('newsletter.success', language)}</span></>) : (<><span>{t('newsletter.button', language)}</span><Icon name="arrowRight" size={16} /></>)}
+              </button>
+            </form>
+            <p className="text-xs text-brand-100 mt-4">{t('newsletter.privacy', language)}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ── Footer ── */
+function Footer({ onNavigate }) {
+  const year = new Date().getFullYear();
+  const sections = [
+    { label:'Product', links:[{text:'AI News',page:'news'},{text:'AI Tools',page:'tools'},{text:'Reviews',page:'reviews'},{text:'Tutorials',page:'tutorials'}] },
+    { label:'Company', links:[{text:'About',page:'about'},{text:'Contact',page:'contact'},{text:'Comparisons',page:'comparisons'}] },
+    { label:'Legal', links:[{text:'Privacy Policy',page:'#'},{text:'Terms of Service',page:'#'},{text:'Cookie Policy',page:'#'}] },
+  ];
+  return (
+    <footer className="bg-gray-900 dark:bg-black text-gray-300 dark:text-gray-400">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 md:gap-12 mb-12">
+          <div className="lg:col-span-1">
+            <button onClick={() => onNavigate('home')} className="flex items-center gap-2 mb-4 group">
+              <div className="w-8 h-8 bg-brand-600 rounded-lg flex items-center justify-center group-hover:bg-brand-700 transition-colors">
+                <Icon name="zap" size={16} className="text-white" />
+              </div>
+              <span className="text-lg font-bold text-white tracking-tight">AIPulse <span className="text-brand-500">Global</span></span>
+            </button>
+            <p className="text-sm leading-relaxed text-gray-400">The premier source for AI news, tools, and insights. Stay informed about the future of artificial intelligence.</p>
+            <div className="flex items-center gap-3 mt-4">
+              {[['twitter','twitter'],['linkedin','linkedin'],['mail','mail'],['github','github']].map(([icon,key]) => (
+                <a key={key} href="#" className="p-2 rounded-lg bg-gray-800 hover:bg-gray-700 transition-colors"><Icon name={icon} size={16} /></a>
+              ))}
+            </div>
+          </div>
+          {sections.map(section => (
+            <div key={section.label}>
+              <h4 className="text-white font-semibold text-sm mb-4 uppercase tracking-wide">{section.label}</h4>
+              <ul className="space-y-2.5">
+                {section.links.map(link => (
+                  <li key={link.text}><button onClick={() => onNavigate(link.page)} className="text-sm hover:text-white transition-colors">{link.text}</button></li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="border-t border-gray-800 mb-8" />
+        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+          <p className="text-xs text-gray-500">© {year} AIPulse Global. All rights reserved.</p>
+          <p className="text-xs text-gray-500">Built with care for the AI community. <span className="text-brand-400">Stay curious.</span></p>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+/* ── Home Page ── */
+function Home({ searchQuery }) {
+  const { language } = useLanguage();
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const featured = articles.filter(a => a.featured);
+  const latest = articles.slice(3, 8);
+  const trendingTools = tools.slice(0, 4);
+  const filtered = selectedCategory === 'All' ? latest : latest.filter(a => a.category === selectedCategory);
+  const searchFiltered = searchQuery ? filtered.filter(a => a.title.toLowerCase().includes(searchQuery.toLowerCase()) || a.summary.toLowerCase().includes(searchQuery.toLowerCase())) : filtered;
+
+  return (
+    <main className="flex-1">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {featured.length > 0 && (
+            <div className="lg:col-span-2 rounded-2xl overflow-hidden h-72 lg:h-96">
+              <ArticleCardFeatured article={featured[0]} />
+            </div>
+          )}
+          <div className="grid grid-cols-1 gap-6">
+            {featured.slice(1, 3).map(article => (
+              <div key={article.id} className="rounded-2xl overflow-hidden h-32 lg:h-44">
+                <ArticleCardFeatured article={article} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="py-12 md:py-16 bg-gray-50 dark:bg-gray-900/50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between mb-8">
+            <div>
+              <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-1">{t('home.trendingTools', language)}</h2>
+              <p className="text-gray-600 dark:text-gray-400">{t('home.trendingTools.subtitle', language)}</p>
+            </div>
+            <button className="hidden md:flex items-center gap-2 text-brand-600 dark:text-brand-400 font-semibold hover:gap-3 transition-all">
+              {t('common.viewAll', language)} <Icon name="chevronRight" size={18} />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {trendingTools.map(tool => <ToolCard key={tool.id} tool={tool} />)}
+          </div>
+        </div>
+      </section>
+
+      <section className="py-12 md:py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">{t('home.latestArticles', language)}</h2>
+          <p className="text-gray-600 dark:text-gray-400 mb-8">{t('home.latestArticles.subtitle', language)}</p>
+          <div className="flex gap-2 mb-8 overflow-x-auto pb-2">
+            {categories.map(cat => (
+              <button key={cat} onClick={() => setSelectedCategory(cat)}
+                className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
+                  selectedCategory === cat ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+                {cat}
+              </button>
+            ))}
+          </div>
+          {searchFiltered.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {searchFiltered.map(article => <ArticleCard key={article.id} article={article} />)}
+            </div>
+          ) : (
+            <div className="text-center py-12"><p className="text-gray-600 dark:text-gray-400">{t('common.noResults', language)} {searchQuery && `for "${searchQuery}"`}</p></div>
+          )}
+        </div>
+      </section>
+
+      <Newsletter />
+
+      <section className="py-12 md:py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="bg-gray-100 dark:bg-gray-800 rounded-2xl p-8 md:p-12 text-center">
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-4">{t('home.cta.title', language)}</h2>
+            <p className="text-gray-600 dark:text-gray-400 max-w-2xl mx-auto mb-6">{t('home.cta.subtitle', language)}</p>
+            <button className="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-lg transition-colors">{t('home.cta.button', language)}</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+/* ── Article List Pages ── */
+function ArticleListPage({ title, subtitle, searchQuery, filterCategory }) {
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  let list = filterCategory ? articles.filter(a => a.category === filterCategory) : articles;
+  if (selectedCategory !== 'All') list = list.filter(a => a.category === selectedCategory);
+  if (searchQuery) list = list.filter(a => a.title.toLowerCase().includes(searchQuery.toLowerCase()) || a.summary.toLowerCase().includes(searchQuery.toLowerCase()));
+
+  return (
+    <main className="flex-1">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">{title}</h1>
+        <p className="text-lg text-gray-600 dark:text-gray-400 max-w-2xl mb-8">{subtitle}</p>
+        {!filterCategory && (
+          <div className="flex gap-2 my-8 overflow-x-auto pb-2">
+            {categories.map(cat => (
+              <button key={cat} onClick={() => setSelectedCategory(cat)}
+                className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
+                  selectedCategory === cat ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {list.length > 0 ? list.map(article => <ArticleCard key={article.id} article={article} />)
+          : <div className="col-span-full text-center py-12"><p className="text-gray-600 dark:text-gray-400">No articles found {searchQuery && `for "${searchQuery}"`}</p></div>}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function AINewsPage({ searchQuery }) {
+  return <ArticleListPage title="AI News" subtitle="Breaking news, analysis, and updates from the world of artificial intelligence" searchQuery={searchQuery} />;
+}
+
+function AINewsHorizontalPage({ searchQuery }) {
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  let list = selectedCategory === 'All' ? articles : articles.filter(a => a.category === selectedCategory);
+  if (searchQuery) list = list.filter(a => a.title.toLowerCase().includes(searchQuery.toLowerCase()) || a.summary.toLowerCase().includes(searchQuery.toLowerCase()));
+  return (
+    <main className="flex-1">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">AI News</h1>
+        <p className="text-lg text-gray-600 dark:text-gray-400 max-w-2xl">Breaking news, analysis, and updates from the world of artificial intelligence</p>
+        <div className="flex gap-2 my-8 overflow-x-auto pb-2">
+          {categories.map(cat => (
+            <button key={cat} onClick={() => setSelectedCategory(cat)}
+              className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
+                selectedCategory === cat ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+              {cat}
+            </button>
+          ))}
+        </div>
+        <div className="space-y-4">
+          {list.length > 0 ? list.map(article => <ArticleCard key={article.id} article={article} variant="horizontal" />)
+          : <div className="text-center py-12"><p className="text-gray-600 dark:text-gray-400">No articles found {searchQuery && `for "${searchQuery}"`}</p></div>}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/* ── AI Tools Page ── */
+function AIToolsPage({ searchQuery }) {
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  let list = selectedCategory === 'All' ? tools : tools.filter(t => t.category === selectedCategory);
+  if (searchQuery) list = list.filter(t => t.name.toLowerCase().includes(searchQuery.toLowerCase()) || t.description.toLowerCase().includes(searchQuery.toLowerCase()));
+  return (
+    <main className="flex-1">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">AI Tools</h1>
+        <p className="text-lg text-gray-600 dark:text-gray-400 max-w-2xl">Discover and explore the best tools and platforms for artificial intelligence development and use</p>
+        <div className="flex gap-2 my-8 overflow-x-auto pb-2">
+          {toolCategories.map(cat => (
+            <button key={cat} onClick={() => setSelectedCategory(cat)}
+              className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
+                selectedCategory === cat ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+              {cat}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {list.length > 0 ? list.map(tool => <ToolCard key={tool.id} tool={tool} />)
+          : <div className="col-span-full text-center py-12"><p className="text-gray-600 dark:text-gray-400">No tools found {searchQuery && `for "${searchQuery}"`}</p></div>}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/* ── About Page ── */
+function About() {
+  const team = [
+    { name:'Sarah Chen', role:'Editor-in-Chief', bio:'10+ years in tech journalism' },
+    { name:'James Wu', role:'AI Editor', bio:'Former ML engineer at DeepMind' },
+    { name:'Priya Nair', role:'Reviews Lead', bio:'Product strategy expert' },
+    { name:'Marcus Lee', role:'Community Manager', bio:'AI researcher and educator' },
+  ];
+  return (
+    <main className="flex-1">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6">About AIPulse Global</h1>
+        <div className="bg-brand-50 dark:bg-brand-900/20 rounded-2xl p-8 mb-12">
+          <p className="text-lg text-gray-700 dark:text-gray-300 leading-relaxed">AIPulse Global is the premier digital publication dedicated to covering the rapid evolution of artificial intelligence globally. We deliver breaking news, in-depth analysis, tool reviews, and practical tutorials for the AI-driven world.</p>
+        </div>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mt-12 mb-6">Our Mission</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+          {[['target','Inform','Keep our community informed about the latest developments in AI'],['lightbulb','Educate','Provide practical guides and tutorials for AI implementation'],['users','Connect','Build community around artificial intelligence innovation']].map(([icon,title,desc]) => (
+            <div key={title} className="p-6 bg-gray-50 dark:bg-gray-800 rounded-xl">
+              <Icon name={icon} size={32} className="text-brand-600 mb-3" />
+              <h3 className="font-semibold text-gray-900 dark:text-white mb-2">{title}</h3>
+              <p className="text-gray-600 dark:text-gray-400 text-sm">{desc}</p>
+            </div>
+          ))}
+        </div>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mt-12 mb-6">Our Team</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+          {team.map(member => (
+            <div key={member.name} className="p-6 border border-gray-200 dark:border-gray-700 rounded-xl hover:border-brand-300 dark:hover:border-brand-700 transition-colors">
+              <div className="w-12 h-12 bg-brand-100 dark:bg-brand-900/30 rounded-full mb-3" />
+              <h3 className="font-bold text-gray-900 dark:text-white">{member.name}</h3>
+              <p className="text-sm text-brand-600 dark:text-brand-400 font-medium mb-1">{member.role}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{member.bio}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/* ── Contact Page ── */
+function Contact() {
+  const [formData, setFormData] = useState({ name:'', email:'', subject:'', message:'' });
+  const [submitted, setSubmitted] = useState(false);
+  const handleChange = (e) => setFormData(p => ({ ...p, [e.target.name]: e.target.value }));
+  const handleSubmit = (e) => { e.preventDefault(); setSubmitted(true); setTimeout(() => { setFormData({ name:'', email:'', subject:'', message:'' }); setSubmitted(false); }, 3000); };
+  return (
+    <main className="flex-1">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <h1 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6">Get in Touch</h1>
+        <p className="text-lg text-gray-600 dark:text-gray-400 mb-12 max-w-2xl">Have a question, suggestion, or story to share? We'd love to hear from you. Reach out to the AIPulse Global team.</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
+          {[['mail','Email','hello@aipulse.com'],['messageSquare','Support','support@aipulse.com'],['phone','Office','San Francisco, CA']].map(([icon,title,info]) => (
+            <div key={title} className="p-6 bg-gray-50 dark:bg-gray-800 rounded-xl text-center">
+              <Icon name={icon} size={32} className="text-brand-600 mx-auto mb-3" />
+              <h3 className="font-semibold text-gray-900 dark:text-white mb-1">{title}</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{info}</p>
+            </div>
+          ))}
+        </div>
+        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-8 md:p-12">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Send us a message</h2>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Name</label>
+                <input type="text" name="name" value={formData.name} onChange={handleChange} required placeholder="Your name"
+                  className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Email</label>
+                <input type="email" name="email" value={formData.email} onChange={handleChange} required placeholder="your@email.com"
+                  className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Subject</label>
+              <select name="subject" value={formData.subject} onChange={handleChange} required
+                className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="">Select a subject</option>
+                <option value="general">General Inquiry</option>
+                <option value="content">Content Submission</option>
+                <option value="partnership">Partnership</option>
+                <option value="feedback">Feedback</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Message</label>
+              <textarea name="message" value={formData.message} onChange={handleChange} required rows={6} placeholder="Tell us what's on your mind..."
+                className="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none" />
+            </div>
+            <button type="submit" disabled={submitted}
+              className="w-full md:w-auto px-6 py-3 bg-brand-600 hover:bg-brand-700 disabled:opacity-75 text-white font-semibold rounded-lg transition-colors">
+              {submitted ? 'Message Sent! ✓' : 'Send Message'}
+            </button>
+          </form>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/* ── App ── */
+function App() {
+  const [currentPage, setCurrentPage] = useState('home');
+  const [searchQuery, setSearchQuery] = useState('');
+  const { language } = useLanguage();
+
+  const renderPage = () => {
+    switch (currentPage) {
+      case 'home': return <Home searchQuery={searchQuery} />;
+      case 'news': return <AINewsHorizontalPage searchQuery={searchQuery} />;
+      case 'tools': return <AIToolsPage searchQuery={searchQuery} />;
+      case 'reviews': return <ArticleListPage title="Reviews" subtitle="In-depth reviews and analyses of the latest AI tools, models, and platforms" searchQuery={searchQuery} filterCategory="Reviews" />;
+      case 'tutorials': return <ArticleListPage title="Tutorials" subtitle="Step-by-step guides, code examples, and practical tutorials for AI development" searchQuery={searchQuery} filterCategory="Tutorials" />;
+      case 'comparisons': return <ArticleListPage title="Comparisons" subtitle="Compare the top AI models, tools, and platforms to make informed decisions" searchQuery={searchQuery} filterCategory="Comparisons" />;
+      case 'about': return <About />;
+      case 'contact': return <Contact />;
+      default: return <Home searchQuery={searchQuery} />;
+    }
+  };
+
+  return (
+    <ThemeProvider>
+      <LanguageProvider>
+        <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950">
+          <Navbar currentPage={currentPage} onNavigate={setCurrentPage} searchQuery={searchQuery} onSearchChange={setSearchQuery} />
+          {renderPage()}
+          <Footer onNavigate={setCurrentPage} />
+        </div>
+      </LanguageProvider>
+    </ThemeProvider>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+  </script>
+</body>
+</html>
